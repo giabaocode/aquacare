@@ -10,7 +10,6 @@ import {
 import clsx from "clsx";
 
 export const MainLayout = () => {
-  // Danh sách menu
   const navItems = [
     { label: "Bảng điều khiển", path: "/", icon: LayoutDashboard },
     { label: "Lịch sử & Phân tích", path: "/analytics", icon: LineChart },
@@ -20,14 +19,11 @@ export const MainLayout = () => {
 
   return (
     <div className="flex w-full min-h-screen bg-bg font-sans text-gray-800">
-      {/* SIDEBAR CỐ ĐỊNH */}
       <aside className="w-[260px] fixed h-screen bg-white border-r border-gray-200 flex flex-col p-5 shadow-sm z-50">
-        {/* Logo AquaCare */}
         <div className="text-3xl font-extrabold mb-10 text-center bg-gradient-to-r from-primary-light to-primary bg-clip-text text-transparent">
           AquaCare
         </div>
 
-        {/* Menu Items */}
         <ul className="flex-grow space-y-2">
           {navItems.map((item) => (
             <li key={item.path}>
@@ -49,9 +45,7 @@ export const MainLayout = () => {
           ))}
         </ul>
 
-        {/* Nút Đăng xuất */}
         <div className="pt-5 border-t border-gray-100 mt-5">
-          {/* Đổi thẻ a href="#" thành Link to="/login" */}
           <Link
             to="/login"
             className="flex items-center justify-center gap-2 text-danger font-bold py-2 hover:bg-red-50 rounded-lg transition-colors"
@@ -62,9 +56,8 @@ export const MainLayout = () => {
         </div>
       </aside>
 
-      {/* KHUNG NỘI DUNG CHÍNH (Bên phải) */}
       <main className="ml-[260px] w-[calc(100%-260px)] p-8">
-        <Outlet /> {/* Nơi nội dung các trang con sẽ hiện ra */}
+        <Outlet />
       </main>
     </div>
   );

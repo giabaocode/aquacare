@@ -1,84 +1,121 @@
 const { db } = require("../config/firebase");
 const { sendAlertEmail } = require("./emailService");
+const { spawn } = require("child_process");
+const path = require("path");
 
-// Biến chống spam email
 let lastEmailSentTime = 0;
-const EMAIL_COOLDOWN = 5 * 60 * 1000; // 5 phút
+const EMAIL_COOLDOWN = 5 * 60 * 1000;
+
+// --- 1. HÀM GỌI AI ---
+const getAIPrediction = (temp, turbidity) => {
+  return new Promise((resolve, reject) => {
+    const scriptPath = path.join(__dirname, "predict.py");
+    const pythonProcess = spawn("py", [scriptPath, temp, turbidity]);
+
+    pythonProcess.stdout.on("data", (data) => {
+      resolve(data.toString().trim());
+    });
+
+    pythonProcess.stderr.on("data", (data) => {
+      console.error(`[AI Error]: ${data}`);
+      resolve("Error");
+    });
+  });
+};
 
 const handleSensorData = async (topic, message) => {
   try {
     const data = JSON.parse(message.toString());
-    console.log(`📥 [MQTT] Nhận dữ liệu:`, data);
+    console.log(`📥 [MQTT] Data:`, data);
 
-    // 1. CẬP NHẬT TRẠNG THÁI HIỆN TẠI (Để Frontend hiển thị Realtime)
-    // Dùng .set() để ghi đè, giúp Frontend lắng nghe dễ dàng
+    // --- 2. LẤY DỮ LIỆU ---
+    const tempValue = data.currentTemp ?? data.temp ?? 0;
+    const turbidityValue = data.turbidity ?? data.currentTurbidity ?? 0;
+    const wlValue = data.currentLevelPercent ?? data.wl ?? 0;
+
+    // --- 3. LƯU DỮ LIỆU CẢM BIẾN (Vẫn cần lưu cái này để vẽ biểu đồ) ---
+    // (Lưu ý: Không lưu field ai_status nữa)
     await db.collection("devices").doc("monitor").set(
       {
-        temp: data.temp,
-        tds: data.tds,
-        waterLevel: data.wl,
+        temp: tempValue,
+        turbidity: turbidityValue,
+        waterLevel: wlValue,
         lastUpdated: new Date().toISOString(),
       },
       { merge: true }
     );
 
-    // 2. LƯU LỊCH SỬ (Để vẽ biểu đồ)
     await db.collection("sensor_logs").add({
-      temp: data.temp,
-      tds: data.tds,
-      waterLevel: data.wl,
+      temp: tempValue,
+      turbidity: turbidityValue,
+      // Không lưu ai_status vào log nữa
       timestamp: new Date().toISOString(),
     });
 
-    // 3. LOGIC CẢNH BÁO (ĐỌC EMAIL TỪ DB)
-    await checkAndSendAlert(data);
+    // --- 4. GỌI AI & CẢNH BÁO (Chỉ làm việc này để gửi mail) ---
+    console.log(`⏳ Check AI...`);
+    const aiStatus = await getAIPrediction(tempValue, turbidityValue);
+    console.log(`🤖 AI Status: ${aiStatus}`);
+
+    const normalizedData = {
+      temp: tempValue,
+      turbidity: turbidityValue,
+      ai_status: aiStatus,
+    };
+
+    // Gọi hàm kiểm tra để gửi mail
+    await checkAndSendAlert(normalizedData);
   } catch (error) {
-    console.error("❌ Lỗi xử lý IoT:", error.message);
+    console.error("❌ Lỗi hệ thống:", error.message);
   }
 };
 
-// Hàm tách riêng để xử lý cảnh báo
 const checkAndSendAlert = async (data) => {
   const now = Date.now();
   if (now - lastEmailSentTime < EMAIL_COOLDOWN) return;
 
   try {
-    // A. Lấy Cấu hình (Ngưỡng + Email) từ Firebase
     const settingsDoc = await db.collection("settings").doc("config").get();
-
-    // Nếu chưa có cài đặt thì dùng mặc định
     const settings = settingsDoc.exists
       ? settingsDoc.data()
       : {
           tempThreshold: 30,
-          tdsThreshold: 800,
-          alertEmail: process.env.EMAIL_USER, // Fallback nếu không có
+          turbidityThreshold: 50,
+          alertEmail: process.env.EMAIL_USER,
         };
 
-    let alertTriggered = false;
+    if (settings.emailAlert === false) return;
 
-    // B. So sánh ngưỡng
-    if (data.temp > settings.tempThreshold) {
-      await sendAlertEmail(
-        settings.alertEmail, // Gửi tới email lấy từ DB
-        "NHIỆT ĐỘ QUÁ CAO",
-        `Nhiệt độ hiện tại: ${data.temp}°C (Ngưỡng: ${settings.tempThreshold}°C)`,
-        data.temp,
-        "°C"
-      );
+    let alertTriggered = false;
+    let emailSubject = "";
+    let emailBody = "";
+
+    // --- LOGIC CẢNH BÁO ---
+    if (data.ai_status === "Stress") {
+      emailSubject = "🚨 CẢNH BÁO: CÁ ĐANG BỊ STRESS (AI)";
+      emailBody = `AI phát hiện môi trường xấu!\nĐộ đục: ${data.turbidity}%\nNhiệt độ: ${data.temp}°C`;
       alertTriggered = true;
-    } else if (data.tds > settings.tdsThreshold) {
-      await sendAlertEmail(
-        settings.alertEmail,
-        "CHẤT LƯỢNG NƯỚC KÉM",
-        `Chỉ số TDS: ${data.tds} PPM (Ngưỡng: ${settings.tdsThreshold})`,
-        data.tds,
-        "PPM"
-      );
+    } else if (Number(data.turbidity) > Number(settings.turbidityThreshold)) {
+      emailSubject = "⚠️ CẢNH BÁO: NƯỚC ĐỤC";
+      emailBody = `Độ đục: ${data.turbidity}%`;
+      alertTriggered = true;
+    } else if (Number(data.temp) > Number(settings.tempThreshold)) {
+      emailSubject = "⚠️ CẢNH BÁO: NHIỆT ĐỘ CAO";
+      emailBody = `Nhiệt độ: ${data.temp}°C`;
       alertTriggered = true;
     }
 
-    if (alertTriggered) lastEmailSentTime = now;
+    if (alertTriggered) {
+      await sendAlertEmail(
+        settings.alertEmail,
+        emailSubject,
+        emailBody,
+        data.temp,
+        ""
+      );
+      lastEmailSentTime = now;
+      console.log("✅ Đã gửi email cảnh báo.");
+    }
   } catch (error) {
     console.error("Lỗi logic cảnh báo:", error);
   }

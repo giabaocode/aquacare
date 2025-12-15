@@ -22,8 +22,8 @@ client.on("connect", () => {
 
   // 2. Gửi dữ liệu NHIỆT ĐỘ 35 ĐỘ (Vượt ngưỡng 30 độ)
   const data = JSON.stringify({
-    temp: 35.5, // <--- Nhiệt độ cao để kích hoạt quạt
-    tds: 400,
+    temp: 35, // <--- Nhiệt độ cao để kích hoạt quạt
+    turbidity: 60,
     wl: 80,
   });
 

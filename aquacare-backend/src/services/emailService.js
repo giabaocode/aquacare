@@ -6,7 +6,6 @@ const transporter = nodemailer.createTransport({
   auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
 });
 
-// Thêm tham số receiverEmail vào đầu
 const sendAlertEmail = async (receiverEmail, title, message, value, unit) => {
   try {
     const htmlContent = `
@@ -21,13 +20,13 @@ const sendAlertEmail = async (receiverEmail, title, message, value, unit) => {
 
     await transporter.sendMail({
       from: '"AquaCare System" <no-reply@aquacare.com>',
-      to: receiverEmail, // Gửi tới email động
+      to: receiverEmail,
       subject: `[BÁO ĐỘNG] ${title}`,
       html: htmlContent,
     });
     console.log(`📧 Đã gửi email tới: ${receiverEmail}`);
   } catch (error) {
-    console.error("❌ Lỗi gửi mail:", error.message);
+    console.error("Lỗi gửi mail:", error.message);
   }
 };
 

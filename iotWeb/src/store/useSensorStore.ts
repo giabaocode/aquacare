@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 interface IotState {
-  sensors: { temp: number; tds: number; waterLevel: number };
+  sensors: { temp: number; turbidity: number; waterLevel: number };
   devices: {
     fan: boolean;
     pumpIn: boolean;
@@ -12,7 +12,7 @@ interface IotState {
   // 👇 SỬA ĐOẠN NÀY: Thêm emailAlert và browserAlert
   settings: {
     tempThreshold: number;
-    tdsThreshold: number;
+    turbidityThreshold: number;
     alertEmail: string;
     emailAlert: boolean; // <--- Mới thêm
     browserAlert: boolean; // <--- Mới thêm
@@ -24,13 +24,13 @@ interface IotState {
 }
 
 export const useSensorStore = create<IotState>((set) => ({
-  sensors: { temp: 0, tds: 0, waterLevel: 0 },
+  sensors: { temp: 0, turbidity: 0, waterLevel: 0 },
   devices: { fan: false, pumpIn: false, pumpOut: false, isAutoMode: true },
 
   // 👇 SỬA ĐOẠN NÀY: Thêm giá trị mặc định
   settings: {
     tempThreshold: 30,
-    tdsThreshold: 800,
+    turbidityThreshold: 50,
     alertEmail: "",
     emailAlert: true, // Mặc định bật
     browserAlert: false, // Mặc định tắt

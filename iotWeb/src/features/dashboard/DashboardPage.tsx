@@ -1,12 +1,19 @@
 import React, { useState, useEffect } from "react";
 import { useSensorStore } from "../../store/useSensorStore";
 import { useMqttPublish } from "../../hooks/useMqttPublish";
-import { Droplets, Fan, Thermometer, Waves, ScrollText } from "lucide-react";
+// 👇 THÊM: Icon RefreshCcw cho nút thay nước
+import {
+  Droplets,
+  Fan,
+  Thermometer,
+  Waves,
+  ScrollText,
+  RefreshCcw,
+} from "lucide-react";
 import clsx from "clsx";
-import { toast } from "react-toastify"; // Thêm toast nếu muốn thông báo popup
+import { toast } from "react-toastify";
 
 export const DashboardPage = () => {
-  // 👇 THÊM: Lấy 'settings' từ store để so sánh ngưỡng nhiệt độ
   const { sensors, devices, setDevices, settings } = useSensorStore();
   const { publishControl } = useMqttPublish();
 
@@ -25,8 +32,7 @@ export const DashboardPage = () => {
     if (logs.length === 0) addLog("Hệ thống đã sẵn sàng.");
   }, []);
 
-  // 👇 THÊM: LOGIC TỰ ĐỘNG HÓA (AUTOMATION)
-  // Tự động bật quạt khi nhiệt độ > ngưỡng cài đặt
+  // --- AUTOMATION: Tự động bật quạt ---
   useEffect(() => {
     if (devices.isAutoMode) {
       if (sensors.temp > settings.tempThreshold && !devices.fan) {
@@ -34,7 +40,6 @@ export const DashboardPage = () => {
         publishControl("fan", "ON");
         addLog(`🔥 TỰ ĐỘNG: Nhiệt độ cao (${sensors.temp}°C) -> Bật quạt`);
 
-        // Thông báo popup (nếu cài đặt bật)
         if (settings.browserAlert) {
           toast.warning(`Cảnh báo: Nhiệt độ nước cao ${sensors.temp}°C!`);
         }
@@ -42,26 +47,19 @@ export const DashboardPage = () => {
     }
   }, [sensors.temp, settings.tempThreshold, devices.isAutoMode, devices.fan]);
 
-  // --- LOGIC TÍNH TOÁN ---
+  // --- LOGIC TÍNH TOÁN HIỂN THỊ ---
   const tempPercent = Math.min(
     100,
     Math.max(0, ((sensors.temp - 20) / (35 - 20)) * 100)
   );
-
   const isCold = sensors.temp < 25;
-
-  // 👇 THÊM: Biến kiểm tra nhiệt độ cao
   const isTempHigh = sensors.temp > settings.tempThreshold;
-
-  // Sửa lại logic nước bẩn theo settings
-  const isWaterBad = sensors.tds > settings.tdsThreshold;
+  const isWaterBad = sensors.turbidity > settings.turbidityThreshold;
 
   // --- XỬ LÝ SỰ KIỆN ---
 
   const handleFanToggle = () => {
-    // Logic chặn bật quạt khi lạnh (giữ nguyên)
     if (isCold && !devices.fan) return;
-
     const newState = !devices.fan;
     setDevices({ fan: newState });
     publishControl("fan", newState ? "ON" : "OFF");
@@ -75,42 +73,47 @@ export const DashboardPage = () => {
       setDevices({ pumpIn: true });
       publishControl("pump", "IN");
       addLog("Bắt đầu BƠM nước vào hồ");
-
-      setTimeout(() => {
-        setDevices({ pumpIn: false });
-        addLog("Đã bơm xong");
-      }, 3000);
     } else {
       setDevices({ pumpOut: true });
       publishControl("pump", "OUT");
       addLog("Bắt đầu XẢ nước ra ngoài");
+    }
+  };
 
-      setTimeout(() => {
-        setDevices({ pumpOut: false });
-        addLog("Đã xả xong");
-      }, 3000);
+  // 👇 MỚI THÊM: Xử lý Thay nước Tự động
+  const handleAutoWaterChange = async () => {
+    if (devices.pumpIn || devices.pumpOut) {
+      toast.error("Máy bơm đang hoạt động, vui lòng chờ!");
+      return;
+    }
+
+    try {
+      toast.info("🔄 Đang kích hoạt quy trình Thay nước Tự động...");
+      addLog("Kích hoạt chế độ: Thay nước Tự động (Xả -> Bơm)");
+
+      // Gửi lệnh đặc biệt xuống ESP32
+      await publishControl("pump", "AUTO_CHANGE");
+    } catch (error) {
+      toast.error("Lỗi gửi lệnh!");
     }
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6 animate-fade-in pb-10">
       <header className="border-b border-gray-200 pb-4">
         <h2 className="text-2xl font-bold text-blue-800">
           Bảng điều khiển Trung tâm
         </h2>
       </header>
 
-      {/* --- BANNER CẢNH BÁO (Group lại cho gọn) --- */}
+      {/* --- BANNER CẢNH BÁO --- */}
       <div className="space-y-3">
-        {/* Cảnh báo Nước bẩn (Giữ nguyên) */}
         {isWaterBad && (
-          <div className="bg-danger text-white p-4 rounded-xl font-bold text-center shadow-lg animate-pulse flex items-center justify-center gap-2">
-            ⚠️ CẢNH BÁO: Chất lượng nước kém ({sensors.tds} PPM)! Vui lòng thay
-            nước ngay.
+          <div className="bg-red-500 text-white p-4 rounded-xl font-bold text-center shadow-lg animate-pulse flex items-center justify-center gap-2">
+            ⚠️ CẢNH BÁO: Chất lượng nước kém ({sensors.turbidity} %)! Vui lòng
+            thay nước ngay.
           </div>
         )}
-
-        {/* 👇 THÊM: Cảnh báo Nhiệt độ cao (Màu Cam) */}
         {isTempHigh && (
           <div className="bg-orange-500 text-white p-4 rounded-xl font-bold text-center shadow-lg animate-pulse flex items-center justify-center gap-2">
             🌡️ CẢNH BÁO: Nhiệt độ nước quá cao ({sensors.temp}°C)! Hệ thống đang
@@ -142,7 +145,7 @@ export const DashboardPage = () => {
               <span
                 className={clsx(
                   "font-bold flex items-center gap-2",
-                  devices.fan ? "text-danger" : "text-gray-500"
+                  devices.fan ? "text-red-500" : "text-gray-500"
                 )}
               >
                 <Fan size={20} className={devices.fan ? "animate-spin" : ""} />
@@ -150,7 +153,6 @@ export const DashboardPage = () => {
                   ? "Quạt: Bị khóa (Lạnh)"
                   : `Quạt: ${devices.fan ? "Đang Bật" : "Đang Tắt"}`}
               </span>
-
               <label
                 className={clsx(
                   "relative inline-flex items-center cursor-pointer",
@@ -170,29 +172,36 @@ export const DashboardPage = () => {
           </div>
 
           {/* 2. Card Chất lượng nước */}
-          <div className="bg-white rounded-xl shadow-sm p-6 hover:shadow-md transition-shadow">
+          <div className="bg-white rounded-xl shadow-sm p-6">
             <h3 className="flex items-center gap-2 text-xl font-bold text-blue-700 mb-2">
-              <Droplets className="text-blue-500" /> Chất lượng nước
+              <Droplets className="text-blue-500" /> Độ đục của nước
             </h3>
+
+            {/* Hiển thị % */}
             <div className="text-4xl font-bold text-gray-800 mb-3">
-              {sensors.tds} PPM
+              {sensors.turbidity} %
             </div>
+
             <div
               className={clsx(
                 "inline-flex items-center px-4 py-1.5 rounded-full text-white font-bold text-sm shadow-sm",
                 isWaterBad
-                  ? "bg-danger"
-                  : sensors.tds > 500
-                  ? "bg-warning"
-                  : "bg-success"
+                  ? "bg-red-500"
+                  : sensors.turbidity > 30
+                  ? "bg-yellow-500"
+                  : "bg-green-500"
               )}
             >
               Trạng thái:{" "}
-              {isWaterBad ? "Kém" : sensors.tds > 500 ? "Trung bình" : "Tốt"}
+              {isWaterBad
+                ? "Nước Đục"
+                : sensors.turbidity > 30
+                ? "Hơi đục"
+                : "Trong sạch"}
             </div>
           </div>
 
-          {/* 3. Card Nhật ký hoạt động */}
+          {/* 3. Card Nhật ký */}
           <div className="bg-white rounded-xl shadow-sm p-6 hover:shadow-md transition-shadow">
             <h3 className="flex items-center gap-2 text-xl font-bold text-blue-700 mb-4">
               <ScrollText className="text-gray-500" /> Nhật ký Hoạt động
@@ -221,7 +230,6 @@ export const DashboardPage = () => {
             <h3 className="flex items-center gap-2 text-xl font-bold text-blue-700 mb-4">
               <Waves className="text-blue-400" /> Mực nước
             </h3>
-
             <div className="w-[120px] h-[160px] border-4 border-gray-300 rounded-xl mx-auto relative overflow-hidden bg-gray-50 shadow-inner">
               <div
                 className="absolute bottom-0 w-full bg-blue-500/80 transition-all duration-1000 ease-in-out border-t-2 border-blue-400"
@@ -230,16 +238,15 @@ export const DashboardPage = () => {
                 <div className="absolute top-0 w-full h-2 bg-blue-300/50 animate-pulse" />
               </div>
             </div>
-
             <div className="text-center text-3xl font-bold mt-4 text-blue-900">
               {sensors.waterLevel} %
             </div>
           </div>
 
-          {/* 5. Card Điều khiển */}
+          {/* 5. Card Điều khiển (ĐÃ CẬP NHẬT) */}
           <div className="bg-white rounded-xl shadow-sm p-6 hover:shadow-md transition-shadow">
             <h3 className="text-xl font-bold text-blue-700 mb-2">
-              🛠️ Điều khiển Thủ công
+              🛠️ Điều khiển Hệ thống
             </h3>
             <p className="mb-4 text-gray-600">
               Trạng thái:
@@ -255,24 +262,25 @@ export const DashboardPage = () => {
                   ? "Đang xả nước..."
                   : devices.pumpIn
                   ? "Đang bơm nước..."
-                  : "Chờ lệnh"}
+                  : "Sẵn sàng"}
               </strong>
             </p>
 
-            <div className="space-y-3">
+            <div className="space-y-4">
+              {/* NÚT AUTO THAY NƯỚC (Nổi bật nhất) */}
               <button
-                onClick={() => handlePump("OUT")}
+                onClick={handleAutoWaterChange}
                 disabled={devices.pumpIn || devices.pumpOut}
-                className="w-full py-3 rounded-lg font-bold text-white bg-warning hover:bg-orange-600 disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed transition-all active:scale-95 shadow-sm"
+                className="w-full py-4 bg-gradient-to-r from-blue-600 to-cyan-500 text-white font-bold rounded-xl shadow-lg hover:shadow-xl hover:scale-[1.02] disabled:opacity-50 disabled:scale-100 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 group"
               >
-                Xả Nước (OUT)
-              </button>
-              <button
-                onClick={() => handlePump("IN")}
-                disabled={devices.pumpIn || devices.pumpOut}
-                className="w-full py-3 rounded-lg font-bold text-white bg-primary hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed transition-all active:scale-95 shadow-sm"
-              >
-                Bơm Nước (IN)
+                <RefreshCcw
+                  size={24}
+                  className={clsx(
+                    "group-hover:rotate-180 transition-transform duration-700",
+                    (devices.pumpIn || devices.pumpOut) && "animate-spin"
+                  )}
+                />
+                Thay nước Tự động (1 Chạm)
               </button>
             </div>
           </div>

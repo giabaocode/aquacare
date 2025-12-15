@@ -14,6 +14,7 @@ import { AccountPage } from "./features/account/AccountPage";
 import { LoginPage } from "./features/auth/LoginPage";
 import { RegisterPage } from "./features/auth/RegisterPage";
 import { ForgotPasswordPage } from "./features/auth/ForgotPasswordPage"; // Mới import
+import { useSystemAlerts } from "./hooks/useSystemAlert";
 
 // Hooks
 import { useFirebaseSync } from "./hooks/useFirbaseSync"; // Dùng cái mới
@@ -21,6 +22,7 @@ import { useFirebaseSync } from "./hooks/useFirbaseSync"; // Dùng cái mới
 const AppContent = () => {
   // Kích hoạt lắng nghe MQTT ngay khi App chạy
   useFirebaseSync(); // Kích hoạt lắng nghe Cloud
+  useSystemAlerts(); // <--- Kích hoạt hệ thống cảnh báo
   return (
     <Routes>
       {/* Auth Routes */}

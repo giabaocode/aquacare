@@ -13,7 +13,7 @@ export const useFirebaseSync = () => {
         const data = doc.data();
         setSensors({
           temp: data.temp,
-          tds: data.tds,
+          turbidity: data.turbidity,
           waterLevel: data.waterLevel,
         });
       }

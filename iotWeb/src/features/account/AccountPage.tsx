@@ -9,10 +9,8 @@ import {
 } from "firebase/auth";
 
 export const AccountPage = () => {
-  // Lấy user hiện tại
   const [currentUser, setCurrentUser] = useState(auth.currentUser);
 
-  // Theo dõi trạng thái đăng nhập để lấy info mới nhất
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) setCurrentUser(user);
@@ -40,8 +38,6 @@ export const AccountPage = () => {
       toast.success("Đổi mật khẩu thành công!");
       setFormData({ newPass: "", confirmPass: "" });
     } catch (error: any) {
-      // Lưu ý: Firebase yêu cầu user phải vừa đăng nhập gần đây mới cho đổi pass
-      // Nếu lâu quá nó sẽ báo lỗi 'auth/requires-recent-login'
       if (error.code === "auth/requires-recent-login") {
         toast.error("Vui lòng đăng xuất và đăng nhập lại để đổi mật khẩu!");
       } else {
@@ -60,7 +56,6 @@ export const AccountPage = () => {
         </h2>
       </header>
 
-      {/* THẺ THÔNG TIN NGƯỜI DÙNG TỪ FIREBASE */}
       <div className="bg-white rounded-xl shadow-sm p-8 flex flex-col md:flex-row items-center gap-8">
         <div className="w-24 h-24 rounded-full bg-gradient-to-r from-cyan-400 to-blue-600 flex items-center justify-center text-4xl text-white font-bold shadow-lg shadow-blue-200 uppercase">
           {currentUser.displayName ? currentUser.displayName.charAt(0) : "U"}
@@ -78,7 +73,6 @@ export const AccountPage = () => {
         </div>
       </div>
 
-      {/* FORM ĐỔI MẬT KHẨU */}
       <div className="bg-white rounded-xl shadow-sm p-8">
         <h3 className="text-xl font-bold text-gray-700 mb-6 flex items-center gap-2 border-b border-gray-100 pb-2">
           <Lock size={20} className="text-orange-500" /> Đổi mật khẩu

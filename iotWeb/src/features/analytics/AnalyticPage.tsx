@@ -9,7 +9,7 @@ import {
   ResponsiveContainer,
   Line,
 } from "recharts";
-import { Calendar, Filter, Download } from "lucide-react";
+import { Calendar } from "lucide-react";
 import clsx from "clsx";
 import { toast } from "react-toastify";
 
@@ -17,14 +17,12 @@ export const AnalyticsPage = () => {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Hàm lấy dữ liệu từ Backend (Backend lấy từ Firebase)
+  // Hàm lấy dữ liệu từ Backend
   const fetchData = async () => {
     try {
       const res = await fetch("http://localhost:5000/api/history");
       const rawData = await res.json();
 
-      // Chế biến dữ liệu cho đẹp để vẽ biểu đồ
-      // Giả sử timestamp là ISO string, ta chỉ lấy Giờ:Phút
       const chartData = rawData
         .map((item: any) => ({
           name: new Date(item.timestamp).toLocaleTimeString("vi-VN", {
@@ -33,9 +31,10 @@ export const AnalyticsPage = () => {
           }),
           fullDate: new Date(item.timestamp).toLocaleString(),
           temp: Number(item.temp),
-          tds: Number(item.tds),
+          turbidity: Number(item.turbidity ?? item.tds ?? 0),
+          waterLevel: Number(item.waterLevel ?? item.wl ?? 0),
         }))
-        .reverse(); // Đảo ngược để cái mới nhất nằm bên phải
+        .reverse();
 
       setData(chartData);
     } catch (error) {
@@ -47,7 +46,6 @@ export const AnalyticsPage = () => {
 
   useEffect(() => {
     fetchData();
-    // Có thể set interval để tự refresh mỗi 30s nếu muốn
     const interval = setInterval(fetchData, 30000);
     return () => clearInterval(interval);
   }, []);
@@ -103,9 +101,9 @@ export const AnalyticsPage = () => {
               <YAxis
                 yAxisId="right"
                 orientation="right"
-                domain={[0, 1000]}
+                domain={[0, 100]}
                 style={{ fontSize: 12 }}
-                unit=" ppm"
+                unit=" %"
               />
               <Tooltip
                 contentStyle={{
@@ -124,14 +122,15 @@ export const AnalyticsPage = () => {
                 fill="url(#colorTemp)"
                 name="Nhiệt độ"
               />
+              {/* 👇 SỬA: Đường line cho Độ đục */}
               <Line
                 yAxisId="right"
                 type="monotone"
-                dataKey="tds"
+                dataKey="turbidity"
                 stroke="#e74c3c"
                 strokeWidth={2}
                 dot={false}
-                name="TDS"
+                name="Độ đục"
               />
             </AreaChart>
           </ResponsiveContainer>
@@ -149,7 +148,8 @@ export const AnalyticsPage = () => {
               <tr className="bg-gray-50 text-blue-700 border-b border-gray-200">
                 <th className="p-4 text-sm">Thời gian</th>
                 <th className="p-4 text-sm">Nhiệt độ (°C)</th>
-                <th className="p-4 text-sm">Độ sạch (PPM)</th>
+                {/* 👇 SỬA: Tiêu đề cột */}
+                <th className="p-4 text-sm">Độ đục (%)</th>
                 <th className="p-4 text-sm">Mực nước (%)</th>
               </tr>
             </thead>
@@ -161,7 +161,6 @@ export const AnalyticsPage = () => {
                   </td>
                 </tr>
               ) : (
-                // Đảo ngược lại lần nữa để cái mới nhất nằm trên cùng của bảng
                 [...data].reverse().map((item: any, index) => (
                   <tr
                     key={index}
@@ -169,16 +168,18 @@ export const AnalyticsPage = () => {
                   >
                     <td className="p-4 font-medium">{item.fullDate}</td>
                     <td className="p-4 text-blue-600 font-bold">{item.temp}</td>
+                    {/* 👇 SỬA: Logic hiển thị màu sắc */}
                     <td
                       className={clsx(
                         "p-4 font-bold",
-                        item.tds > 800 ? "text-red-500" : "text-green-600"
+                        item.turbidity > 50 ? "text-red-500" : "text-green-600"
                       )}
                     >
-                      {item.tds}
+                      {item.turbidity}
                     </td>
-                    <td className="p-4">--</td>{" "}
-                    {/* Mực nước nếu backend có gửi thì điền vào */}
+                    <td className="p-4">
+                      {item.waterLevel > 0 ? item.waterLevel : "--"}
+                    </td>
                   </tr>
                 ))
               )}

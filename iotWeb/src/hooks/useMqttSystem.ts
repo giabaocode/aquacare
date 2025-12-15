@@ -25,7 +25,7 @@ export const useMqttSystem = () => {
 
           setSensors({
             temp: data.temp,
-            tds: data.tds,
+            turbidity: data.turbidity,
             waterLevel: data.wl, // wl là water level
           });
 

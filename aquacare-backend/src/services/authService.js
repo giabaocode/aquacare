@@ -1,12 +1,10 @@
 const { admin } = require("../config/firebase");
-const { sendAlertEmail } = require("./emailService"); // Tận dụng hàm gửi mail cũ
+const { sendAlertEmail } = require("./emailService");
 
 const sendCustomResetEmail = async (email) => {
   try {
-    // 1.  Firebase tạo link reset
     const link = await admin.auth().generatePasswordResetLink(email);
 
-    // 2. Thiết kế giao diện Email HTML
     const htmlContent = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
         <h2 style="color: #0072ff; text-align: center;">AquaCare IoT</h2>
@@ -24,7 +22,6 @@ const sendCustomResetEmail = async (email) => {
       </div>
     `;
 
-    // 3. Gửi mail bằng Nodemailer
     const nodemailer = require("nodemailer");
     const transporter = nodemailer.createTransport({
       service: "gmail",
@@ -35,7 +32,7 @@ const sendCustomResetEmail = async (email) => {
       from: '"AquaCare Support" <no-reply@aquacare.com>',
       to: email,
       subject: "🔐 Khôi phục mật khẩu AquaCare",
-      html: htmlContent, // Gửi nội dung HTML
+      html: htmlContent,
     });
 
     console.log("📧 Đã gửi email reset password đẹp cho:", email);

@@ -22,7 +22,7 @@ export const SettingsPage = () => {
       // Lưu tất cả các trường lên Firestore
       await setDoc(doc(db, "settings", "config"), {
         tempThreshold: Number(localSettings.tempThreshold),
-        tdsThreshold: Number(localSettings.tdsThreshold),
+        turbitiyThreshold: Number(localSettings.turbidityThreshold),
         alertEmail: localSettings.alertEmail,
         emailAlert: localSettings.emailAlert, // Lưu trạng thái bật/tắt Email
         browserAlert: localSettings.browserAlert, // Lưu trạng thái bật/tắt Popup
@@ -75,25 +75,28 @@ export const SettingsPage = () => {
             </p>
           </div>
 
-          {/* Input Độ bẩn (TDS) */}
           <div className="form-group">
             <label className="block text-sm font-semibold text-gray-700 mb-2">
-              Mức độ ô nhiễm nước cảnh báo (PPM)
+              Ngưỡng Độ đục cảnh báo (%)
             </label>
             <input
               type="number"
-              value={localSettings.tdsThreshold}
+              min="0"
+              max="100"
+              value={localSettings.turbidityThreshold} // Dùng biến mới
               onChange={(e) =>
                 setLocalSettings({
                   ...localSettings,
-                  tdsThreshold: Number(e.target.value),
+                  turbidityThreshold: Number(e.target.value),
                 })
               }
               className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
-              placeholder="VD: 800"
+              placeholder="VD: 50"
             />
+            <p className="text-xs text-gray-500 mt-1">
+              *Nếu độ đục vượt quá mức này (VD: 50%), hệ thống sẽ cảnh báo.
+            </p>
           </div>
-
           {/* Input Email nhận tin */}
           <div className="form-group">
             <label className="block text-sm font-semibold text-gray-700 mb-2">
@@ -112,7 +115,6 @@ export const SettingsPage = () => {
               placeholder="nhap_email_cua_ban@gmail.com"
             />
           </div>
-
           <button
             onClick={handleSave}
             className="flex items-center gap-2 px-6 py-2.5 bg-primary text-white font-bold rounded-lg hover:bg-blue-700 transition-all active:scale-95 shadow-md shadow-blue-200 mt-2"
